@@ -12,8 +12,16 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     credentials: "same-origin",
   });
-  const data = res.headers.get("content-type")?.includes("json") ? await res.json() : {};
-  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? `request failed (${res.status})`);
+  const isJson = res.headers.get("content-type")?.includes("json") ?? false;
+  const data = isJson ? await res.json() : {};
+  if (!res.ok) {
+    // A non-JSON error means our server didn't answer at all (in development,
+    // Vite's proxy replies 502 when the server isn't running or has crashed).
+    if (!isJson) {
+      throw new ApiError(res.status, "Can't reach the server. Check the terminal running npm run dev for an error, or run npm run doctor.");
+    }
+    throw new ApiError(res.status, (data as { error?: string }).error ?? `request failed (${res.status})`);
+  }
   return data as T;
 }
 

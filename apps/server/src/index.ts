@@ -1,4 +1,6 @@
+import { loadDotEnv } from "./env.js";
 import { PgAccess } from "./access.js";
+import { explainDbError } from "./db/explain.js";
 import { SessionStore } from "./auth/sessions.js";
 import { loadConfig } from "./config.js";
 import { createPool } from "./db/pool.js";
@@ -6,11 +8,18 @@ import { migrate } from "./db/migrate.js";
 import { startServer } from "./server.js";
 import { PgDocStore } from "./store/postgres.js";
 
+const envFile = loadDotEnv();
+if (envFile) console.log(`loaded settings from ${envFile}`);
 const config = loadConfig();
 
 const pool = createPool(config.DATABASE_URL);
-const applied = await migrate(pool);
-if (applied.length) console.log(`applied migrations: ${applied.join(", ")}`);
+try {
+  const applied = await migrate(pool);
+  if (applied.length) console.log(`applied migrations: ${applied.join(", ")}`);
+} catch (err) {
+  console.error(`\nCan't start: ${explainDbError(err, config.DATABASE_URL)}\n`);
+  process.exit(1);
+}
 
 const sessions = new SessionStore(pool);
 const server = await startServer({

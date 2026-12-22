@@ -25,7 +25,7 @@ HANDS-ON.md         small changes to make by hand, one per milestone
 ```
 
 ## Run it
-Needs Node.js 20+ and Docker Desktop (for PostgreSQL).
+Needs Node.js 22 LTS and Docker Desktop (for PostgreSQL).
 ```
 npm install
 docker compose up -d                 # PostgreSQL on :5432
@@ -42,6 +42,14 @@ npx playwright install chromium && npm run build && npm run e2e   # two-browser 
 Open http://localhost:5173, sign up, create a document, and share it with a second account (use a private window).
 
 Or run the production build entirely in Docker: `docker compose --profile app up --build`, then open http://localhost:3001.
+
+## Troubleshooting
+Run `npm run doctor` in the project folder. It checks Node, `apps/server/.env`, the database, migrations, whether any account exists, and whether the server is up, and says what to fix.
+
+- **"Wrong email or password" on a fresh setup**: the database starts empty. Use **Sign up** first.
+- **"Can't reach the server"**: the server isn't running or crashed at startup. Look at the `[server]` lines in the `npm run dev` terminal.
+- **Server says no user "postgres" or the password was rejected**: another PostgreSQL (Homebrew or Postgres.app) is using port 5432. Stop it (`brew services stop postgresql`) and run `docker compose up -d` again.
+- **Server says nothing is listening on 5432**: start Docker Desktop, then `docker compose up -d`.
 
 ## Numbers (measured, see [PERFORMANCE.md](docs/PERFORMANCE.md))
 - ~2,900 random concurrent-editing scenarios checked for convergence on every test run

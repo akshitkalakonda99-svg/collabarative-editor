@@ -7,7 +7,9 @@ import { z } from "zod";
 const schema = z.object({
   PORT: z.coerce.number().int().positive().default(3001),
   /** Postgres connection string (required). */
-  DATABASE_URL: z.string().min(1, "DATABASE_URL is required, e.g. postgres://postgres:postgres@localhost:5432/collab"),
+  DATABASE_URL: z
+    .string({ error: "DATABASE_URL is not set. Copy .env.example to apps/server/.env (cp .env.example apps/server/.env)" })
+    .min(1, "DATABASE_URL is empty. Set it in apps/server/.env, e.g. postgres://postgres:postgres@localhost:5432/collab"),
   /** Comma-separated allowed browser origins, e.g. https://myapp.com. Empty = allow any (development only). */
   ALLOWED_ORIGINS: z.string().default(""),
   SNAPSHOT_EVERY: z.coerce.number().int().positive().default(500),

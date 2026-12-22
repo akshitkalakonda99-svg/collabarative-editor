@@ -13,10 +13,11 @@
     "check": "npm run typecheck && npm test",
     "dev": "concurrently -n server,web -c blue,green \"npm run dev -w @collab/server\" \"npm run dev -w @collab/web\"",
     "build": "npm run build -w @collab/web",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "doctor": "npm run doctor -w @collab/server"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

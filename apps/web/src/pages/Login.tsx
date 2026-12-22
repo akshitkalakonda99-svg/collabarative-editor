@@ -17,7 +17,9 @@ export function Login({ onLogin }: { onLogin: (u: User) => void }) {
       const { user } = mode === "login" ? await api.login(email, password) : await api.signup(email, password, name);
       onLogin(user);
     } catch (err) {
-      setError((err as Error).message);
+      const e = err as Error & { status?: number };
+      // A brand-new database has no accounts, so "Log in" can't work until you sign up.
+      setError(mode === "login" && e.status === 401 ? `${e.message}. New here? Sign up first.` : e.message);
     } finally {
       setBusy(false);
     }
