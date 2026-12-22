@@ -18,6 +18,15 @@ async function signUp(browser: Browser, name: string): Promise<{ page: Page; ema
 
 const editor = (page: Page) => page.locator(".cm-content");
 
+/** The document text as shown, without other people's cursor labels (which are drawn inside the editor). */
+async function docText(page: Page): Promise<string> {
+  return page.locator(".cm-content").evaluate((el) => {
+    const copy = el.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll(".remote-caret").forEach((c) => c.remove());
+    return [...copy.querySelectorAll(".cm-line")].map((l) => l.textContent ?? "").join("\n");
+  });
+}
+
 test("two people edit the same document in real time", async ({ browser }) => {
   const bilal = await signUp(browser, "Bilal");
   const asha = await signUp(browser, "Asha");
@@ -37,20 +46,22 @@ test("two people edit the same document in real time", async ({ browser }) => {
   await bilal.page.reload();
   await bilal.page.getByRole("link", { name: "Untitled" }).click();
   await expect(bilal.page.getByTestId("status")).toHaveText("Connected");
-  await expect(editor(bilal.page)).toContainText("Hello from Asha.");
+  await expect.poll(() => docText(bilal.page)).toContain("Hello from Asha.");
 
   // Both type at once; both end with the same text containing both edits.
   await editor(bilal.page).click();
   await bilal.page.keyboard.press("ControlOrMeta+End");
+  await editor(asha.page).click(); // focus moved to the share panel; put it back in the editor
+  await asha.page.keyboard.press("ControlOrMeta+Home");
   await Promise.all([
     bilal.page.keyboard.insertText(" Bilal was here."),
     asha.page.keyboard.insertText(" Asha again."),
   ]);
   for (const p of [asha.page, bilal.page]) {
-    await expect(editor(p)).toContainText("Bilal was here.");
-    await expect(editor(p)).toContainText("Asha again.");
+    await expect.poll(() => docText(p)).toContain("Bilal was here.");
+    await expect.poll(() => docText(p)).toContain("Asha again.");
   }
-  expect(await editor(asha.page).innerText()).toBe(await editor(bilal.page).innerText());
+  await expect.poll(async () => (await docText(asha.page)) === (await docText(bilal.page))).toBe(true);
 
   // Each sees the other's avatar.
   await expect(asha.page.getByTestId("peers").locator(".peer")).toHaveCount(1);
