@@ -24,5 +24,14 @@ What to be able to say afterwards: why tombstones mean "number of nodes" and "le
 
 What to be able to say afterwards: what property-based testing is, what shrinking does, and why ties must be broken the same way on every replica.
 
-## Day 3 onward
+## Day 3: write a test for the hello timeout
+A connection that never says `hello` should be closed after `helloTimeoutMs` with close code 4408 (see `apps/server/src/ws.ts`). There's no test for it yet.
+
+1. In `apps/server/test/sync.test.ts`, add a test that opens a raw WebSocket, sends nothing, and checks it gets closed with code 4408.
+2. You'll need a short timeout so the test is fast: `startServer` doesn't pass `helloTimeoutMs` through yet. Add it to `ServerOptions` and pass it on to `attachWebSockets`.
+3. Run `npm test -w @collab/server`.
+
+What to be able to say afterwards: why a server needs timeouts on connections that don't identify themselves (each idle socket uses memory, and an attacker can open thousands).
+
+## Day 4 onward
 Added as each day is built.

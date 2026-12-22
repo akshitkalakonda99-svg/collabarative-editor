@@ -1,0 +1,16 @@
+{
+  "name": "@collab/client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@collab/crdt": "0.1.0",
+    "@collab/protocol": "0.1.0"
+  }
+}

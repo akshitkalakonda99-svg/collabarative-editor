@@ -2,7 +2,7 @@
 
 A real-time collaborative text editor: several people edit the same document at once, see each other's cursors, and keep editing offline. Concurrent edits are merged by a **CRDT written from scratch** (RGA), not a library.
 
-> Status: in progress. Days 1–2 of 10 are done (CRDT core, merging, property-based convergence tests). See [docs/PLAN.md](docs/PLAN.md).
+> Status: in progress. Days 1–3 of 10 are done (CRDT, property-based convergence tests, WebSocket server and sync client). See [docs/PLAN.md](docs/PLAN.md).
 
 ## Planned stack
 - **CRDT:** hand-written RGA in TypeScript (`packages/crdt`)
@@ -13,7 +13,10 @@ A real-time collaborative text editor: several people edit the same document at 
 
 ## Repository layout
 ```
-packages/crdt/   the CRDT: ids, Lamport clock, insert/delete, merging
+packages/crdt/      the CRDT: ids, Lamport clock, insert/delete, merging
+packages/protocol/  WebSocket message shapes, validated with zod
+packages/client/    browser-side sync: batching, acks, reconnect, presence
+apps/server/        Express + ws server: rooms, op log, snapshots
 docs/            DESIGN.md, DECISIONS.md, PLAN.md
 notes/           one chapter per milestone, explained from zero
 HANDS-ON.md      small changes made by hand at each milestone

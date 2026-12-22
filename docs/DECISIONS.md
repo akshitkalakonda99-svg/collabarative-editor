@@ -113,3 +113,25 @@ Each entry: the choice, the alternatives, why, and the honest downside. These ar
 ## D18. Property-based tests with fast-check for the CRDT (added Day 2)
 
 **Why:** concurrency bugs live in interleavings nobody thinks to write by hand. Random scenarios plus shrinking find them and reduce them to a minimal example. Verified by deliberately breaking the tie-break: the test failed within a few runs.
+
+## D19. Persist before acknowledging (added Day 3)
+
+**Choice:** a batch is written to the op log before it's forwarded or acknowledged.
+**Alternative:** forward and ack immediately, save in the background.
+**Why:** an ack then means "durable". A client can safely forget a batch once acked.
+**Downside:** each batch waits for one database write (a few ms locally). Measured on Day 8.
+
+## D20. One promise chain per document (added Day 3)
+
+**Choice:** every join, leave and submit on a room runs through a promise chain, one at a time.
+**Why:** sequence numbers stay gap-free and every client sees the same order, without locks.
+**Downside:** a slow database write delays the next batch for that document (other documents are unaffected).
+
+## D21. Server rejects ops with unknown dependencies instead of buffering them (added Day 3)
+
+**Why:** the server has every accepted op, so a legitimate op never depends on something it hasn't seen. Buffering junk forever would be a memory leak an attacker could trigger.
+
+## D22. A framework-free client package (added Day 3)
+
+**Choice:** sync logic in `packages/client`, independent of React and CodeMirror; it takes a socket factory.
+**Why:** the server's integration tests run the exact client code the browser uses, over real WebSockets.

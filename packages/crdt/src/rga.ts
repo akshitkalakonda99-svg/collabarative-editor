@@ -128,6 +128,11 @@ export class RGA {
     return changes;
   }
 
+  /** True if a character with this Id has been applied (deleted or not). */
+  hasId(id: Id): boolean {
+    return this.byId.has(idKey(id));
+  }
+
   /** True if this op has already been applied (or is already waiting). */
   has(op: Op): boolean {
     const node = this.byId.get(idKey(op.id));
