@@ -96,5 +96,20 @@ You need your own accounts for this, so it's yours to do. Check the providers' c
 
 What to be able to say afterwards: what happens, step by step, between `git push` and the new version serving traffic, and why the old container gets a SIGTERM.
 
-## Day 10 onward
-Added as each day is built.
+## Day 10: mock interviews
+1. Read `docs/INTERVIEW.md` and `docs/WALKTHROUGH.md`.
+2. Ask Claude for a mock interview on this project (one area per session: CRDT, sync, security, persistence).
+3. Present the 5-minute walkthrough to a friend or record yourself.
+
+## Checklist
+- [ ] Day 0: explain the tie-break
+- [ ] Day 1: public `length`
+- [ ] Day 2: break the tie-break, read the counterexample
+- [ ] Day 3: hello-timeout test
+- [ ] Day 4: word and character count
+- [ ] Day 5: watch the op log in psql
+- [ ] Day 6: log out everywhere
+- [ ] Day 7: fade idle cursor labels
+- [ ] Day 8: your own performance numbers
+- [ ] Day 9: deploy
+- [ ] Day 10: two mock interviews

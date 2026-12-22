@@ -1,12 +1,14 @@
 # Milestone plan
 
+Status (Dec 22, 2026): all ten days built in one go at Akshit's request; hands-on tasks are collected in HANDS-ON.md to do afterwards.
+
 Ten build days plus mock interviews. "Day N" means the Nth build day, not a date, so the plan survives gaps. Every day ends with: tests passing, CI green, code pushed, a notes chapter, and one hands-on task for Akshit.
 
 Each hands-on task is small (15–45 minutes) and is the thing that makes the project his: he changes real code and can say "I did this, and here's what broke".
 
 | Day | Build | Notes chapter | Hands-on task for Akshit |
 |---|---|---|---|
-| 0 | Design, decisions, plan (done) | 00 Overview | Read the overview; explain the RGA tie-break rule back in 3 sentences |
+| 0 | Design, decisions, plan | 00 Overview | Read the overview; explain the RGA tie-break rule back in 3 sentences |
 | 1 | Monorepo scaffold, CI, CRDT core: ids, Lamport clock, local insert/delete, `toString()`, unit tests | 01 What a CRDT is; RGA from zero | Add a public `length` getter, with an idempotent-delete test |
 | 2 | CRDT merging: apply remote ops, causal buffer, idempotency, version vectors, serialise/load; fast-check convergence tests | 02 Why replicas converge; property-based testing | Fix a planted bug in the tie-break comparison that the convergence test catches |
 | 3 | Server: Express + ws, rooms, protocol package with zod, relay ops, heartbeats; integration tests with simulated clients | 03 WebSockets and rooms | Add a `peers` count message when someone joins or leaves |

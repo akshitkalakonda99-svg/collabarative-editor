@@ -16,7 +16,7 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     env: {
       PORT: String(port),
-      DATABASE_URL: process.env.DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/collab_e2e",
+      DATABASE_URL: process.env.DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/collab",
       STATIC_DIR: "../web/dist",
       ALLOWED_ORIGINS: `http://localhost:${port}`,
       BCRYPT_COST: "4",
