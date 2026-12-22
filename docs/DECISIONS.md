@@ -152,3 +152,17 @@ Each entry: the choice, the alternatives, why, and the honest downside. These ar
 
 **Why:** three screens. `history.pushState` plus a `popstate` listener is about ten lines; a library would be more to explain than it saves.
 **Downside:** no nested routes or route loaders; we don't need them.
+
+## D27. Snapshot every N ops and when the last person leaves (added Day 5)
+
+**Why:** bounds load time (replay at most N batches) and log size. Snapshotting on leave means a closed document loads from one row.
+**Trade-off:** small N = more snapshot writes; large N = longer loads and a bigger log. 500 is a starting point; configurable via `SNAPSHOT_EVERY`.
+
+## D28. A hand-written migration runner (added Day 5)
+
+**Why:** numbered SQL files, each applied once in a transaction, guarded by an advisory lock. About 40 lines, no framework to learn or explain.
+**Downside:** no automatic "down" migrations; rollbacks would be new forward migrations.
+
+## D29. In-memory store as a fallback, behind the same interface (added Day 5)
+
+**Why:** tests that aren't about storage run fast without a database, and the app runs with zero setup for a quick demo. Postgres tests run whenever `TEST_DATABASE_URL` is set, and always in CI.

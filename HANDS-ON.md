@@ -42,5 +42,18 @@ Add a live "123 words · 678 characters" counter to the editor toolbar.
 
 What to be able to say afterwards: why the count in the *other* window updates (remote change → CRDT → `onRemoteChange` → `onText`), tracing the whole path.
 
-## Day 5 onward
+## Day 5: watch the op log and snapshots in the database
+1. Start Postgres (`docker compose up -d`) and the app with `SNAPSHOT_EVERY=20` in `apps/server/.env`.
+2. Open a document and type a sentence.
+3. In another terminal: `docker compose exec postgres psql -U postgres collab`, then run:
+   `SELECT doc_id, seq, jsonb_array_length(ops) FROM doc_ops ORDER BY seq;` and
+   `SELECT doc_id, upto_seq, jsonb_array_length(ops) FROM doc_snapshots;`
+4. Keep typing and run them again. Watch rows appear in `doc_ops`, then disappear when a snapshot is taken.
+5. Close the browser tab and check again: a snapshot is taken when the last person leaves.
+
+Then write down (3–4 sentences) what you'd pick for `SNAPSHOT_EVERY` in production, and why.
+
+What to be able to say afterwards: event sourcing in your own words, and why snapshot + log trimming happen in one transaction.
+
+## Day 6 onward
 Added as each day is built.
