@@ -135,3 +135,20 @@ Each entry: the choice, the alternatives, why, and the honest downside. These ar
 
 **Choice:** sync logic in `packages/client`, independent of React and CodeMirror; it takes a socket factory.
 **Why:** the server's integration tests run the exact client code the browser uses, over real WebSockets.
+
+## D23. Compose remote changes into one CodeMirror transaction (added Day 4)
+
+**Why:** one screen update per batch, and CodeMirror maps the local selection through it, so the user's cursor never jumps.
+
+## D24. Annotate remote transactions (added Day 4)
+
+**Why:** CodeMirror reports local and remote edits through the same update path. The annotation is how the binding tells them apart and avoids echoing remote edits back.
+
+## D25. Sanitise the Markdown preview with DOMPurify (added Day 4)
+
+**Why:** document text comes from other users; rendering it as HTML without sanitising would allow stored XSS.
+
+## D26. No router library (added Day 4)
+
+**Why:** three screens. `history.pushState` plus a `popstate` listener is about ten lines; a library would be more to explain than it saves.
+**Downside:** no nested routes or route loaders; we don't need them.

@@ -33,5 +33,14 @@ A connection that never says `hello` should be closed after `helloTimeoutMs` wit
 
 What to be able to say afterwards: why a server needs timeouts on connections that don't identify themselves (each idle socket uses memory, and an attacker can open thousands).
 
-## Day 4 onward
+## Day 4: word and character count
+Add a live "123 words · 678 characters" counter to the editor toolbar.
+
+1. `apps/web/src/pages/DocPage.tsx` already receives the text through `onText`. Pass the count into `Editor`, or render it in the header.
+2. Count words by splitting on whitespace and ignoring empty strings.
+3. Run `npm run dev`, open the same document in two windows, type in one, and watch the count update in both.
+
+What to be able to say afterwards: why the count in the *other* window updates (remote change → CRDT → `onRemoteChange` → `onText`), tracing the whole path.
+
+## Day 5 onward
 Added as each day is built.
