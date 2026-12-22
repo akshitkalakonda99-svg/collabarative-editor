@@ -61,7 +61,7 @@ Every query uses placeholders (`$1, $2`) with values passed separately. The data
 
 ## Configuration
 
-`config.ts` reads environment variables and validates them with zod at startup. Without `DATABASE_URL` the server falls back to the in-memory store and warns loudly. The room code is unchanged because both stores implement the same `DocStore` interface.
+`config.ts` reads environment variables and validates them with zod at startup. The room code works with either store because both implement the same `DocStore` interface; the in-memory one is used by tests. (From Day 6, `DATABASE_URL` is required, because accounts live in Postgres.)
 
 ## Local setup
 

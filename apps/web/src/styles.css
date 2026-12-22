@@ -69,3 +69,7 @@ a { color: var(--accent); text-decoration: none; }
 .doc-list li a { flex: 1; }
 .muted { color: #868e96; font-size: 13px; }
 .share { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+input.doc-title { border: 1px solid transparent; font-size: 16px; font-weight: 600; background: transparent; }
+input.doc-title:hover:not(:disabled), input.doc-title:focus { border-color: var(--border); background: white; }
+.share-panel { padding: 12px 16px; background: #fafafa; border-bottom: 1px solid var(--border); }
+.share-panel h3 { margin: 0 0 8px; font-size: 14px; }

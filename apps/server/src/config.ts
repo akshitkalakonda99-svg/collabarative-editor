@@ -6,20 +6,30 @@ import { z } from "zod";
  */
 const schema = z.object({
   PORT: z.coerce.number().int().positive().default(3001),
-  /** Postgres connection string. Without it, documents live in memory only. */
-  DATABASE_URL: z.string().url().optional(),
-  /** Comma-separated allowed browser origins for WebSockets, e.g. https://myapp.com */
+  /** Postgres connection string (required). */
+  DATABASE_URL: z.string().min(1, "DATABASE_URL is required, e.g. postgres://postgres:postgres@localhost:5432/collab"),
+  /** Comma-separated allowed browser origins, e.g. https://myapp.com. Empty = allow any (development only). */
   ALLOWED_ORIGINS: z.string().default(""),
   SNAPSHOT_EVERY: z.coerce.number().int().positive().default(500),
+  BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
+  /** Folder with the built web app to serve (production). */
+  STATIC_DIR: z.string().optional(),
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
 });
 
 export type Config = z.infer<typeof schema> & { allowedOrigins: string[] };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const parsed = schema.parse(env);
-  return {
-    ...parsed,
-    allowedOrigins: parsed.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean),
-  };
+  const result = schema.safeParse(env);
+  if (!result.success) {
+    for (const issue of result.error.issues) console.error(`config error: ${issue.path.join(".")}: ${issue.message}`);
+    process.exit(1);
+  }
+  const parsed = result.data;
+  const allowedOrigins = parsed.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
+  if (parsed.NODE_ENV === "production" && allowedOrigins.length === 0) {
+    console.error("config error: ALLOWED_ORIGINS must be set in production (e.g. https://your-app.onrender.com)");
+    process.exit(1);
+  }
+  return { ...parsed, allowedOrigins };
 }

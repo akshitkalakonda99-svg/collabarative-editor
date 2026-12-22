@@ -55,5 +55,15 @@ Then write down (3–4 sentences) what you'd pick for `SNAPSHOT_EVERY` in produc
 
 What to be able to say afterwards: event sourcing in your own words, and why snapshot + log trimming happen in one transaction.
 
-## Day 6 onward
+## Day 6: "log out everywhere"
+Add a way to end all of a user's sessions at once (lost laptop, shared computer).
+
+1. In `apps/server/src/auth/sessions.ts`, add `destroyAllFor(userId)` that deletes every session row for that user.
+2. In `apps/server/src/routes/auth.ts`, add `POST /api/auth/logout-all`: find the user from the cookie, call it, clear the cookie.
+3. Add a test in `apps/server/test/auth.test.ts`: log the same user in twice (two agents), call logout-all from one, and check `/api/auth/me` fails for both.
+4. Bonus: a "Log out everywhere" button next to "Log out" in `apps/web/src/pages/DocList.tsx`.
+
+What to be able to say afterwards: why this is one SQL statement with server-side sessions, and what you'd have to build to do the same with JWTs.
+
+## Day 7 onward
 Added as each day is built.

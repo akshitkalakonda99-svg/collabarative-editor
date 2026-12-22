@@ -25,12 +25,12 @@ export class PgDocStore implements DocStore {
 
   async appendBatch(docId: string, seq: number, ops: Op[], site: string): Promise<void> {
     // The (doc_id, seq) primary key rejects a duplicate sequence number.
-    await this.pool.query("INSERT INTO doc_ops (doc_id, seq, site, ops) VALUES ($1, $2, $3, $4)", [
-      docId,
-      seq,
-      site,
-      JSON.stringify(ops),
-    ]);
+    // One round trip also bumps the document's "last edited" time.
+    await this.pool.query(
+      `WITH ins AS (INSERT INTO doc_ops (doc_id, seq, site, ops) VALUES ($1, $2, $3, $4))
+       UPDATE documents SET updated_at = now() WHERE id = $1`,
+      [docId, seq, site, JSON.stringify(ops)],
+    );
   }
 
   async saveSnapshot(docId: string, uptoSeq: number, ops: Op[]): Promise<void> {

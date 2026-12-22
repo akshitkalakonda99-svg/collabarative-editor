@@ -5,12 +5,13 @@ import { migrate } from "../src/db/migrate.js";
 import { PgDocStore } from "../src/store/postgres.js";
 import { createPool } from "../src/db/pool.js";
 import { client, settle, testServer, until } from "./helpers.js";
-import { TEST_DB, freshDb } from "./db.js";
+import { TEST_DB, freshDb, seedDoc } from "./db.js";
 
 describe.skipIf(!TEST_DB)("PostgreSQL storage", () => {
   let pool: Pool;
   beforeAll(async () => {
     pool = await freshDb();
+    for (const id of ["d1", "d2", "d3", "restart-doc", "pg-conc"]) await seedDoc(pool, id);
   });
   afterAll(async () => {
     await pool?.end();

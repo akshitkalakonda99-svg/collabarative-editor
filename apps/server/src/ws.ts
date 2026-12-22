@@ -20,6 +20,8 @@ export interface WsOptions {
 export const CLOSE = {
   unauthorized: 4401,
   forbidden: 4403,
+  /** The document was deleted. */
+  gone: 4404,
   helloTimeout: 4408,
 } as const;
 
@@ -99,6 +101,7 @@ export function attachWebSockets(server: Server, opts: WsOptions): { close(): Pr
             color: COLORS[colorIndex++ % COLORS.length]!,
             presence: null,
             send,
+            close: (code, reason) => ws.close(code, reason),
           };
           if (ws.readyState !== ws.OPEN) return null;
           await room.join(conn, msg.lastSeq);

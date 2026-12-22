@@ -2,7 +2,7 @@
 
 A real-time collaborative text editor: several people edit the same document at once, see each other's cursors, and keep editing offline. Concurrent edits are merged by a **CRDT written from scratch** (RGA), not a library.
 
-> Status: in progress. Days 1–5 of 10 are done (CRDT, server, sync client, editor, PostgreSQL persistence). See [docs/PLAN.md](docs/PLAN.md).
+> Status: in progress. Days 1–6 of 10 are done (CRDT, server, sync client, editor, PostgreSQL persistence, accounts and sharing). See [docs/PLAN.md](docs/PLAN.md).
 
 ## Planned stack
 - **CRDT:** hand-written RGA in TypeScript (`packages/crdt`)
@@ -31,7 +31,7 @@ cp .env.example apps/server/.env
 npm run dev                          # server on :3001, web app on http://localhost:5173
 npm run check                        # typecheck + tests
 ```
-Without Postgres, the server still runs and keeps documents in memory.
+Open http://localhost:5173, sign up, create a document, and share it with a second account (use a private window).
 
 ## Docs
 - [Design](docs/DESIGN.md): architecture, data flow, how concurrent edits merge

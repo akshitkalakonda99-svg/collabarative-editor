@@ -1,31 +1,27 @@
-import { OpenAccess } from "./access.js";
+import { PgAccess } from "./access.js";
+import { SessionStore } from "./auth/sessions.js";
 import { loadConfig } from "./config.js";
 import { createPool } from "./db/pool.js";
 import { migrate } from "./db/migrate.js";
 import { startServer } from "./server.js";
-import { MemoryDocStore } from "./store/memory.js";
 import { PgDocStore } from "./store/postgres.js";
 
 const config = loadConfig();
 
-let store;
-let pool: ReturnType<typeof createPool> | null = null;
-if (config.DATABASE_URL) {
-  pool = createPool(config.DATABASE_URL);
-  const applied = await migrate(pool);
-  if (applied.length) console.log(`applied migrations: ${applied.join(", ")}`);
-  store = new PgDocStore(pool);
-} else {
-  console.warn("DATABASE_URL not set: documents are kept in memory and lost on restart");
-  store = new MemoryDocStore();
-}
+const pool = createPool(config.DATABASE_URL);
+const applied = await migrate(pool);
+if (applied.length) console.log(`applied migrations: ${applied.join(", ")}`);
 
+const sessions = new SessionStore(pool);
 const server = await startServer({
   port: config.PORT,
-  store,
-  access: new OpenAccess(),
+  store: new PgDocStore(pool),
+  access: new PgAccess(pool, sessions),
+  db: { pool, sessions, bcryptCost: config.BCRYPT_COST },
   allowedOrigins: config.allowedOrigins,
+  secureCookies: config.NODE_ENV === "production",
   snapshotEvery: config.SNAPSHOT_EVERY,
+  ...(config.STATIC_DIR ? { staticDir: config.STATIC_DIR } : {}),
 });
 console.log(`collab server listening on ${server.url} (WebSocket: ${server.wsUrl})`);
 
@@ -35,7 +31,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, async () => {
     console.log(`${signal} received, shutting down`);
     await server.close();
-    await pool?.end();
+    await pool.end();
     process.exit(0);
   });
 }

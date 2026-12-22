@@ -1,9 +1,13 @@
 import type { IncomingMessage } from "node:http";
+import type { Pool } from "pg";
 import type { Role } from "@collab/protocol";
+import { SESSION_COOKIE, readCookie } from "./auth/cookies.js";
+import type { SessionStore } from "./auth/sessions.js";
 
 export interface User {
   id: string;
   name: string;
+  email?: string;
 }
 
 /**
@@ -16,7 +20,7 @@ export interface Access {
   roleFor(user: User, docId: string): Promise<Role | null>;
 }
 
-/** Everyone may edit every document. Only for tests and local experiments. */
+/** Everyone may edit every document. Only for tests. */
 export class OpenAccess implements Access {
   private n = 0;
   async authenticate(req: IncomingMessage): Promise<User> {
@@ -26,5 +30,23 @@ export class OpenAccess implements Access {
   }
   async roleFor(): Promise<Role> {
     return "editor";
+  }
+}
+
+/** The real thing: session cookie -> user, doc_members table -> role. */
+export class PgAccess implements Access {
+  constructor(private readonly pool: Pool, private readonly sessions: SessionStore) {}
+
+  async authenticate(req: IncomingMessage): Promise<User | null> {
+    const token = readCookie(req, SESSION_COOKIE);
+    return token ? this.sessions.userFor(token) : null;
+  }
+
+  async roleFor(user: User, docId: string): Promise<Role | null> {
+    const { rows } = await this.pool.query<{ role: Role }>(
+      "SELECT role FROM doc_members WHERE doc_id = $1 AND user_id = $2",
+      [docId, user.id],
+    );
+    return rows[0]?.role ?? null;
   }
 }

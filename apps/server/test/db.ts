@@ -12,3 +12,12 @@ export async function freshDb(): Promise<Pool> {
   await migrate(pool);
   return pool;
 }
+
+/** Create a document row (and an owner) so op-log rows have something to belong to. */
+export async function seedDoc(pool: Pool, docId: string): Promise<void> {
+  const { rows } = await pool.query<{ id: string }>(
+    `INSERT INTO users (email, password_hash, display_name) VALUES ($1, 'x', 'Seed') RETURNING id`,
+    [`seed-${docId}@test.local`],
+  );
+  await pool.query("INSERT INTO documents (id, owner_id) VALUES ($1, $2)", [docId, rows[0]!.id]);
+}

@@ -109,11 +109,11 @@ Reconnect sync: the server gives each accepted batch a sequence number. On recon
 
 ```
 users(id uuid pk, email text unique, password_hash text, display_name text, created_at)
-sessions(id text pk, user_id fk, expires_at, created_at)
+sessions(token_hash text pk, user_id fk, expires_at, created_at)   -- SHA-256 of the cookie token
 documents(id uuid pk, owner_id fk, title text, created_at, updated_at)
 doc_members(doc_id fk, user_id fk, role text check (role in ('owner','editor','viewer')), pk(doc_id,user_id))
-doc_ops(doc_id fk, seq bigserial, site_id text, ops jsonb, created_at, pk(doc_id, seq))
-doc_snapshots(doc_id fk, upto_seq bigint, state bytea, created_at)
+doc_ops(doc_id fk, seq bigint, site text, ops jsonb, created_at, pk(doc_id, seq))
+doc_snapshots(doc_id fk, upto_seq bigint, ops jsonb, created_at, pk(doc_id, upto_seq))
 ```
 
 ## 6. WebSocket protocol (JSON, validated with zod on both ends)

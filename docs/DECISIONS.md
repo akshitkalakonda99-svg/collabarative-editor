@@ -171,3 +171,24 @@ Each entry: the choice, the alternatives, why, and the honest downside. These ar
 
 **Choice:** on SIGTERM/SIGINT, close all sockets, wait for every room to finish leaving (which saves its snapshot), then close the database pool.
 **Why:** a deploy restarts the server; without this, in-flight snapshot writes could be cut off. Found by a test that restarted the server mid-way.
+
+## D31. bcryptjs instead of native bcrypt (added Day 6)
+
+**Why:** pure JavaScript, so installs never need a C toolchain (simpler Docker image and Mac setup).
+**Downside:** a few times slower than native bcrypt; irrelevant at our login volume.
+
+## D32. Hash session tokens at rest (added Day 6)
+
+**Why:** the database stores SHA-256(token); a leaked dump can't be replayed as live sessions. SHA-256 is fine here (unlike for passwords) because the token is 256 random bits, so guessing is impossible.
+
+## D33. 404 for documents the user can't access (added Day 6)
+
+**Why:** a 403 would confirm the document exists; 404 reveals nothing.
+
+## D34. Accounts require Postgres; the in-memory store is for tests only (added Day 6)
+
+**Why:** one way to run the app means fewer code paths to explain and maintain. `DATABASE_URL` is required at startup and validated.
+
+## D35. Disconnect sockets when access changes (added Day 6)
+
+**Why:** permissions are checked when a socket joins. Removing a member or deleting a document closes affected sockets immediately, so a removed user can't keep editing through a connection opened earlier.

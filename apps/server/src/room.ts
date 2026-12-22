@@ -12,6 +12,7 @@ export interface Conn {
   readonly color: string;
   presence: { anchor: Id | null; head: Id | null } | null;
   send(msg: ServerMessage): void;
+  close(code: number, reason: string): void;
 }
 
 export class SubmitError extends Error {
@@ -160,6 +161,11 @@ export class Room {
     }
   }
 
+  /** Close connections matching `which` (e.g. a user whose access was removed). */
+  disconnect(which: (c: Conn) => boolean, code: number, reason: string): void {
+    for (const c of this.conns.values()) if (which(c)) c.close(code, reason);
+  }
+
   /** Wait until every queued job has finished (used before unloading). */
   idle(): Promise<void> {
     return this.serial(() => undefined);
@@ -201,6 +207,12 @@ export class RoomManager {
   async release(room: Room): Promise<void> {
     await room.idle();
     if (room.size === 0 && (await this.rooms.get(room.docId)) === room) this.rooms.delete(room.docId);
+  }
+
+  /** Disconnect matching connections in a document's room, if it's open. */
+  async disconnect(docId: string, which: (c: Conn) => boolean, code: number, reason: string): Promise<void> {
+    const room = this.rooms.get(docId);
+    if (room) (await room).disconnect(which, code, reason);
   }
 
   get openRooms(): number {
