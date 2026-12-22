@@ -96,3 +96,20 @@ Each entry: the choice, the alternatives, why, and the honest downside. These ar
 **Choice:** all nodes (tombstones included) in one array in document order, plus a Map from Id to node.
 **Why:** easiest structure to read and explain. Every operation is O(n) in document size, which is fine for documents up to tens of thousands of characters.
 **Downside:** inserting into the middle of an array shifts everything after it. Production CRDTs use trees or run-length-encoded blocks to get O(log n). We'll measure the real cost on Day 8.
+
+## D16. Reconnect sync by server sequence numbers, not version vectors (added Day 2)
+
+**Choice:** the server numbers every accepted batch (1, 2, 3...). Clients remember the last number they've seen and ask for "everything after N".
+**Alternatives:** version vectors (`{site: highest counter seen}`), as originally designed.
+**Why:** Lamport counters from one site aren't consecutive, and the pending buffer can hold an older op while a newer one from the same site is applied, so a version vector can wrongly claim an op was seen. A single server-assigned sequence is simpler and exact.
+**Downside:** depends on the central server. In a peer-to-peer design, version vectors (or a similar summary) would be needed.
+
+## D17. A snapshot is the list of ops that rebuilds the document (added Day 2)
+
+**Choice:** `toOps()` returns inserts in document order plus deletes for tombstones; nodes store their parent so this is possible.
+**Why:** one code path (`applyRemote`) handles live ops, snapshots, and merging a snapshot into a replica that has unsent edits. Nothing special-cased.
+**Downside:** a snapshot is bigger than a compact binary encoding. Fine for our document sizes; measured on Day 8.
+
+## D18. Property-based tests with fast-check for the CRDT (added Day 2)
+
+**Why:** concurrency bugs live in interleavings nobody thinks to write by hand. Random scenarios plus shrinking find them and reduce them to a minimal example. Verified by deliberately breaking the tie-break: the test failed within a few runs.

@@ -4,9 +4,21 @@ import type { DeleteOp, InsertOp, Op } from "./ops.js";
 /** One character in the sequence. Deleted characters stay as tombstones. */
 interface Node {
   readonly id: Id;
+  /** The parent this character was inserted after (null = start of document). */
+  readonly after: Id | null;
   readonly value: string;
   deleted: boolean;
 }
+
+/**
+ * A change to the visible text, in editor terms (indexes).
+ * `applyRemote` returns these so the editor can update its own text
+ * without rebuilding the whole document.
+ * Each change's index is relative to the text right after the previous change.
+ */
+export type TextChange =
+  | { readonly type: "insert"; readonly index: number; readonly text: string }
+  | { readonly type: "delete"; readonly index: number; readonly length: number };
 
 /**
  * RGA (Replicated Growable Array): a sequence CRDT for text.
@@ -15,19 +27,28 @@ interface Node {
  * - `nodes` holds every character ever inserted, in document order,
  *   including tombstones.
  * - `byId` finds a node from its Id quickly.
+ * - `pending` holds remote ops that arrived before the op they depend on.
  *
- * Local edits (insert/delete by visible index) produce Ops. Those Ops are what
- * get sent to other replicas. Applying remote Ops arrives on Day 2.
+ * Local edits (insert/delete by visible index) produce Ops to send to others.
+ * Remote Ops are merged with `applyRemote`, in any order, any number of times.
  */
 export class RGA {
   readonly site: string;
   private clock = 0;
   private readonly nodes: Node[] = [];
   private readonly byId = new Map<string, Node>();
+  private pending: Op[] = [];
 
   constructor(site: string = randomSiteId()) {
     if (site.length === 0) throw new Error("site id must not be empty");
     this.site = site;
+  }
+
+  /** Rebuild a replica from a snapshot (see `toOps`). */
+  static fromOps(ops: readonly Op[], site?: string): RGA {
+    const doc = new RGA(site);
+    doc.applyRemote(ops);
+    return doc;
   }
 
   /** The visible text (tombstones skipped). */
@@ -40,6 +61,11 @@ export class RGA {
   /** Current Lamport clock value of this replica. */
   get lamport(): number {
     return this.clock;
+  }
+
+  /** Number of remote ops waiting for an op they depend on. */
+  get pendingCount(): number {
+    return this.pending.length;
   }
 
   // ---------------------------------------------------------------------------
@@ -82,6 +108,83 @@ export class RGA {
   }
 
   // ---------------------------------------------------------------------------
+  // Remote edits: merging ops from other replicas.
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Merge ops created by other replicas.
+   *
+   * - Ops already applied are ignored (idempotent), so resending is safe.
+   * - An op whose dependency hasn't arrived yet (an insert whose parent is
+   *   unknown, or a delete of an unknown character) waits in `pending` and is
+   *   applied automatically once the dependency arrives.
+   *
+   * Returns the visible text changes, in order, for updating an editor.
+   */
+  applyRemote(ops: readonly Op[]): TextChange[] {
+    const changes: TextChange[] = [];
+    for (const op of ops) this.tryApply(op, changes);
+    this.flushPending(changes);
+    return changes;
+  }
+
+  /** True if this op has already been applied (or is already waiting). */
+  has(op: Op): boolean {
+    const node = this.byId.get(idKey(op.id));
+    if (op.type === "insert") {
+      return node !== undefined || this.pending.some((p) => p.type === "insert" && sameId(p.id, op.id));
+    }
+    if (node !== undefined) return node.deleted;
+    return this.pending.some((p) => p.type === "delete" && sameId(p.id, op.id));
+  }
+
+  /**
+   * A snapshot of the whole replica as a list of ops: one insert per node in
+   * document order (a node always comes after its parent, so this order is
+   * always safe to replay), then one delete per tombstone.
+   * `RGA.fromOps(doc.toOps())` rebuilds an identical replica, and
+   * `other.applyRemote(doc.toOps())` merges this replica into another one.
+   */
+  toOps(): Op[] {
+    const inserts: Op[] = [];
+    const deletes: Op[] = [];
+    for (const n of this.nodes) {
+      inserts.push({ type: "insert", id: n.id, after: n.after, value: n.value });
+      if (n.deleted) deletes.push({ type: "delete", id: n.id });
+    }
+    return [...inserts, ...deletes];
+  }
+
+  // ---------------------------------------------------------------------------
+  // Cursor helpers: positions that survive other people's edits.
+  // ---------------------------------------------------------------------------
+
+  /** Id of the visible character just before `index` (null = start). */
+  idBefore(index: number): Id | null {
+    if (index <= 0) return null;
+    const visible = this.toString().length;
+    return this.visibleNodeAt(Math.min(index, visible) - 1).id;
+  }
+
+  /**
+   * Visible index just after the character `id` (the inverse of `idBefore`).
+   * If that character has been deleted, the cursor stays where it was:
+   * just after the nearest visible character before it.
+   * Unknown ids map to the start.
+   */
+  indexAfter(id: Id | null): number {
+    if (id === null) return 0;
+    const target = this.byId.get(idKey(id));
+    if (target === undefined) return 0;
+    let count = 0;
+    for (const node of this.nodes) {
+      if (!node.deleted) count++;
+      if (node === target) return count;
+    }
+    return count;
+  }
+
+  // ---------------------------------------------------------------------------
   // Core RGA logic.
   // ---------------------------------------------------------------------------
 
@@ -89,6 +192,44 @@ export class RGA {
   private nextId(): Id {
     this.clock += 1;
     return { counter: this.clock, site: this.site };
+  }
+
+  /** Apply one remote op now if possible; otherwise park it in `pending`. */
+  private tryApply(op: Op, changes: TextChange[]): boolean {
+    if (op.type === "insert") {
+      if (this.byId.has(idKey(op.id))) return true; // duplicate
+      if (op.after !== null && !this.byId.has(idKey(op.after))) {
+        if (!this.has(op)) this.pending.push(op);
+        return false;
+      }
+      const node = this.integrateInsert(op);
+      changes.push({ type: "insert", index: this.visibleIndexOf(node), text: op.value });
+      return true;
+    }
+    const node = this.byId.get(idKey(op.id));
+    if (node === undefined) {
+      if (!this.has(op)) this.pending.push(op);
+      return false;
+    }
+    if (!node.deleted) {
+      const index = this.visibleIndexOf(node);
+      node.deleted = true;
+      changes.push({ type: "delete", index, length: 1 });
+    }
+    return true;
+  }
+
+  /** Keep retrying parked ops until a full pass makes no progress. */
+  private flushPending(changes: TextChange[]): void {
+    let progress = true;
+    while (progress && this.pending.length > 0) {
+      progress = false;
+      const waiting = this.pending;
+      this.pending = [];
+      for (const op of waiting) {
+        if (this.tryApply(op, changes)) progress = true;
+      }
+    }
   }
 
   /**
@@ -104,20 +245,30 @@ export class RGA {
    * Every replica runs the same walk with the same comparison, so every
    * replica puts the node in the same place.
    */
-  private integrateInsert(op: InsertOp): void {
-    if (this.byId.has(idKey(op.id))) return; // already applied: idempotent
+  private integrateInsert(op: InsertOp): Node {
     let i = op.after === null ? 0 : this.indexOfId(op.after) + 1;
     while (i < this.nodes.length && compareIds(this.nodes[i]!.id, op.id) > 0) i++;
-    const node: Node = { id: op.id, value: op.value, deleted: false };
+    const node: Node = { id: op.id, after: op.after, value: op.value, deleted: false };
     this.nodes.splice(i, 0, node);
     this.byId.set(idKey(op.id), node);
     this.clock = Math.max(this.clock, op.id.counter);
+    return node;
   }
 
   private indexOfId(id: Id): number {
     const node = this.byId.get(idKey(id));
     if (node === undefined) throw new Error(`unknown id ${idKey(id)}`);
     return this.nodes.indexOf(node);
+  }
+
+  /** How many visible characters come before `target`. */
+  private visibleIndexOf(target: Node): number {
+    let count = 0;
+    for (const node of this.nodes) {
+      if (node === target) return count;
+      if (!node.deleted) count++;
+    }
+    throw new Error("node not in document");
   }
 
   /** The node shown at visible position `index` (skipping tombstones). */
@@ -142,6 +293,10 @@ export class RGA {
   debugNodes(): ReadonlyArray<Readonly<Node>> {
     return this.nodes;
   }
+}
+
+function sameId(a: Id, b: Id): boolean {
+  return a.counter === b.counter && a.site === b.site;
 }
 
 export type { Op };

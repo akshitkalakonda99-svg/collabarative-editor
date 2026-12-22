@@ -16,5 +16,13 @@ Bonus: `checkIndex` currently calls `toString().length`. Switch it to your `leng
 
 What to be able to say afterwards: why tombstones mean "number of nodes" and "length of the text" are different numbers.
 
-## Day 2 onward
+## Day 2: break the tie-break, watch the tests catch it
+1. In `packages/crdt/src/id.ts`, change `compareIds` so equal counters return `0` instead of comparing sites.
+2. Run `npm test -w @collab/crdt`. The convergence property test fails and prints a **counterexample**: the smallest scenario fast-check could find.
+3. Read the counterexample and explain, in your own words, why the replicas disagree. (Hint: two inserts with the same counter after the same parent.)
+4. Undo your change and confirm the tests pass again.
+
+What to be able to say afterwards: what property-based testing is, what shrinking does, and why ties must be broken the same way on every replica.
+
+## Day 3 onward
 Added as each day is built.

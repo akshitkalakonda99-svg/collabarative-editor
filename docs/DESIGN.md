@@ -77,14 +77,14 @@ We use a CRDT (Conflict-free Replicated Data Type), specifically an RGA (Replica
 
 Delivery order: an insert can only be applied after its parent exists. The server relays ops per room in a single order, which already preserves this, but the CRDT also buffers any op whose parent is missing until the parent arrives. Duplicates are ignored (idempotent), which makes reconnect simple.
 
-Version vectors: each replica tracks `{siteId: highest counter seen}`. On reconnect the client sends its vector, and the server replies with only the ops it is missing.
+Reconnect sync: the server gives each accepted batch a sequence number. On reconnect the client sends the last sequence number it received, and the server replies with the batches after it, or a full snapshot if those were compacted. (The first design used version vectors; see DECISIONS.md D16 for why we changed.)
 
 ## 4. Data flow
 
 **Opening a document**
 1. `GET /api/docs/:id` with the session cookie: server checks membership.
 2. Browser opens `wss://.../ws?doc=:id`. Server checks the cookie again on the upgrade request and the user's role.
-3. Server sends `sync` message: latest snapshot + ops after it (or just the missing ops if the client sent a version vector).
+3. Server sends a `sync` message: the full document as a snapshot, or only the batches after the client's last sequence number on a reconnect.
 4. Client builds its CRDT replica and fills CodeMirror.
 
 **Typing**
@@ -103,7 +103,7 @@ Version vectors: each replica tracks `{siteId: highest counter seen}`. On reconn
 - Cursor position and selection are sent as `presence` messages using CRDT ids (so they stay correct while text shifts). They are broadcast but never stored.
 
 **Offline**
-- If the socket drops, the client keeps applying local ops and queues them. On reconnect it sends its version vector and the queue; the CRDT makes the merge automatic.
+- If the socket drops, the client keeps applying local ops and queues them. On reconnect it sends its last sequence number, merges what it missed, then resends its queue; the CRDT makes the merge automatic.
 
 ## 5. Data model (Postgres)
 
@@ -118,7 +118,7 @@ doc_snapshots(doc_id fk, upto_seq bigint, state bytea, created_at)
 
 ## 6. WebSocket protocol (JSON, validated with zod on both ends)
 
-Client → server: `hello {docId, versionVector}`, `ops {batch}`, `presence {cursor, selection}`
+Client → server: `hello {docId, lastSeq}`, `ops {batch}`, `presence {cursor, selection}`
 Server → client: `sync {snapshot?, ops}`, `ops {batch, fromSite}`, `presence {userId, name, color, cursor}`, `peers {list}`, `error {code, message}`
 
 ## 7. Security basics
