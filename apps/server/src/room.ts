@@ -42,11 +42,12 @@ export class Room {
     readonly docId: string,
     private readonly store: DocStore,
     private readonly snapshotEvery: number,
+    private readonly maxDocNodes: number,
   ) {}
 
   /** Rebuild a room from storage: latest snapshot, then the log after it. */
-  static async load(docId: string, store: DocStore, snapshotEvery: number): Promise<Room> {
-    const room = new Room(docId, store, snapshotEvery);
+  static async load(docId: string, store: DocStore, snapshotEvery: number, maxDocNodes = 200_000): Promise<Room> {
+    const room = new Room(docId, store, snapshotEvery, maxDocNodes);
     const loaded = await store.loadDoc(docId);
     if (loaded.snapshot) {
       room.rga.applyRemote(loaded.snapshot.ops);
@@ -135,6 +136,12 @@ export class Room {
         }
         if (op.type === "insert") inBatch.add(idKey(op.id));
       }
+      // Every character ever typed stays as a node (tombstones included), and
+      // our simple array makes edits O(n), so cap the size. See PERFORMANCE.md.
+      const inserts = fresh.filter((op) => op.type === "insert").length;
+      if (this.rga.debugNodes().length + inserts > this.maxDocNodes) {
+        throw new SubmitError("doc_too_large", "this document has reached its size limit");
+      }
       if (fresh.length === 0) {
         conn.send({ t: "ack", batchId, seq: this.seq }); // a resend; nothing new
         return;
@@ -191,12 +198,16 @@ export class Room {
 export class RoomManager {
   private readonly rooms = new Map<string, Promise<Room>>();
 
-  constructor(private readonly store: DocStore, private readonly snapshotEvery = 500) {}
+  constructor(
+    private readonly store: DocStore,
+    private readonly snapshotEvery = 500,
+    private readonly maxDocNodes = 200_000,
+  ) {}
 
   get(docId: string): Promise<Room> {
     let room = this.rooms.get(docId);
     if (!room) {
-      room = Room.load(docId, this.store, this.snapshotEvery);
+      room = Room.load(docId, this.store, this.snapshotEvery, this.maxDocNodes);
       this.rooms.set(docId, room);
       room.catch(() => this.rooms.delete(docId));
     }

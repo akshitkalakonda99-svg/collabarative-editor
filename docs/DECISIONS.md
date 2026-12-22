@@ -201,3 +201,20 @@ Each entry: the choice, the alternatives, why, and the honest downside. These ar
 
 **Choice:** a `beforeunload` warning when edits are unconfirmed.
 **Why not IndexedDB persistence (yet):** each tab needs a unique site id; restoring saved edits safely needs a cross-tab lock and server support for several site ids per connection. Documented as next step.
+
+## D38. Token-bucket rate limit per WebSocket connection (added Day 8)
+
+**Why:** allows bursts (pastes, reconnect resends) while capping a sustained flood. Drop with an error first; close (4429) only after repeated violations, so a brief spike doesn't disconnect a real user.
+
+## D39. Cap documents at 200,000 nodes (added Day 8)
+
+**Why:** our array-based RGA is O(n) for random-position edits; the cap keeps worst-case edits around 30 µs (measured). Nodes include tombstones, so the cap counts every character ever typed.
+**Downside:** a very long-lived document hits the cap. The real fix is a tree-based or run-length-encoded structure.
+
+## D40. Optimise with a counter and a position hint instead of a new data structure (added Day 8)
+
+**Why:** two small changes made typing ~900× faster on long documents while keeping the code readable. Typing near the last position is the common case; random far-away edits stay O(n) and are capped by D39.
+
+## D41. Playwright for end-to-end tests, run in CI (added Day 8)
+
+**Why:** the only way to prove the browser, editor binding, server and database work together is two real browsers editing at once. Runs as a separate CI job so unit tests stay fast.

@@ -7,14 +7,16 @@ How to work: create a branch, make the change, run `npm run check`, push, open a
 ## Day 0: explain the tie-break (no code)
 Read `notes/00-overview.md` and `notes/01-crdt-and-rga.md`. Then write, in 3 sentences in your own words, how two copies agree on the order when two people insert at the same spot at the same time. Send it to Claude.
 
-## Day 1: add `length()`
-In `packages/crdt/src/rga.ts`, add a method `length(): number` that returns the number of **visible** characters (tombstones don't count). Don't build the string to do it.
+## Day 1: add a public `length`
+The RGA keeps a private `visibleCount` (number of characters you can see) so it never has to rebuild the string just to know the length.
 
-Then add a test in `packages/crdt/test/rga.test.ts`: insert "hello", delete 2 characters, and check `length()` is 3.
+1. In `packages/crdt/src/rga.ts`, add a public getter `get length(): number` that returns it.
+2. Add tests in `packages/crdt/test/rga.test.ts`:
+   - insert "hello", delete 2 characters, check `length` is 3 and equals `toString().length`;
+   - apply the **same remote delete twice** with `applyRemote` and check `length` only went down by one.
+3. In `packages/client/src/index.ts`, nothing uses it yet; find one place in `apps/web` or the client that does `.text.length` and switch it to `doc.length`.
 
-Bonus: `checkIndex` currently calls `toString().length`. Switch it to your `length()`.
-
-What to be able to say afterwards: why tombstones mean "number of nodes" and "length of the text" are different numbers.
+What to be able to say afterwards: why "number of nodes" and "length of the text" are different (tombstones), and why idempotent deletes matter for that counter.
 
 ## Day 2: break the tie-break, watch the tests catch it
 1. In `packages/crdt/src/id.ts`, change `compareIds` so equal counters return `0` instead of comparing sites.
@@ -74,5 +76,15 @@ Remote cursors always show the person's name, which gets cluttered. Make a label
 
 What to be able to say afterwards: the path of a cursor update from one keyboard to another person's screen (setSelection → throttle → presence message → room → other client → decoration).
 
-## Day 8 onward
+## Day 8: get your own performance numbers
+The numbers in `docs/PERFORMANCE.md` were measured on a 4-core cloud machine. Measure on your Mac so the numbers you quote are yours.
+
+1. `npm run bench:crdt -w @collab/server` and `npm run load-test -w @collab/server -- 10 10` (and `-- 50 10`).
+2. With Postgres running: `TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/collab_test npm run load-test -w @collab/server -- 50 10`.
+3. Add a column "Akshit's Mac" to the tables in `docs/PERFORMANCE.md`.
+4. The p50 latency is around 30 ms even with 10 users. Find out why (hint: `flushDelayMs` in `packages/client/src/index.ts`). Change it to 10, rerun, and write 2–3 sentences on the trade-off.
+
+What to be able to say afterwards: where the latency comes from, and what you'd measure next on a real network.
+
+## Day 9 onward
 Added as each day is built.

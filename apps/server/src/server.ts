@@ -19,6 +19,8 @@ export interface ServerOptions {
   snapshotEvery?: number;
   heartbeatMs?: number;
   helloTimeoutMs?: number;
+  maxDocNodes?: number;
+  rateLimit?: { burst: number; perSecond: number };
 }
 
 export interface RunningServer {
@@ -31,7 +33,7 @@ export interface RunningServer {
 
 /** Wire everything together and start listening. Used by index.ts and the tests. */
 export async function startServer(opts: ServerOptions): Promise<RunningServer> {
-  const rooms = new RoomManager(opts.store, opts.snapshotEvery ?? 500);
+  const rooms = new RoomManager(opts.store, opts.snapshotEvery ?? 500, opts.maxDocNodes ?? 200_000);
   const allowedOrigins = opts.allowedOrigins ?? [];
   const app = createApp({
     rooms,
@@ -48,6 +50,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     allowedOrigins,
     ...(opts.heartbeatMs ? { heartbeatMs: opts.heartbeatMs } : {}),
     ...(opts.helloTimeoutMs ? { helloTimeoutMs: opts.helloTimeoutMs } : {}),
+    ...(opts.rateLimit ? { rateLimit: opts.rateLimit } : {}),
   });
   await new Promise<void>((resolve) => http.listen(opts.port, resolve));
   const { port } = http.address() as AddressInfo;

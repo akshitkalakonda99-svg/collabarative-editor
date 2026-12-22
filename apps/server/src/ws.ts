@@ -5,6 +5,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { LIMITS, parseClientMessage, type ServerMessage } from "@collab/protocol";
 import type { Access, User } from "./access.js";
 import { SubmitError, type Conn, type RoomManager } from "./room.js";
+import { TokenBucket } from "./token-bucket.js";
 
 export interface WsOptions {
   rooms: RoomManager;
@@ -14,6 +15,8 @@ export interface WsOptions {
   /** How long a new connection has to say hello (ms). */
   helloTimeoutMs?: number;
   heartbeatMs?: number;
+  /** Per-connection message rate limit: burst size and sustained rate. */
+  rateLimit?: { burst: number; perSecond: number };
 }
 
 /** Close codes in the 4xxx range are ours; the client won't retry 44xx. */
@@ -23,6 +26,8 @@ export const CLOSE = {
   /** The document was deleted. */
   gone: 4404,
   helloTimeout: 4408,
+  /** Too many messages, for too long. */
+  rateLimited: 4429,
 } as const;
 
 const COLORS = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4", "#f032e6", "#9a6324"];
@@ -67,6 +72,10 @@ export function attachWebSockets(server: Server, opts: WsOptions): { close(): Pr
   });
 
   function onConnection(ws: WebSocket, user: User): void {
+    // Without an error listener, a protocol error on one socket (for example a
+    // message over maxPayload) is thrown as an uncaught exception and crashes
+    // the whole server. ws closes the socket itself; we just log it.
+    ws.on("error", (err) => console.warn("websocket error:", err.message));
     const alive = { value: true };
     ws.on("pong", () => (alive.value = true));
     (ws as WebSocket & { alive?: typeof alive }).alive = alive;
@@ -76,9 +85,16 @@ export function attachWebSockets(server: Server, opts: WsOptions): { close(): Pr
     };
     const helloTimer = setTimeout(() => ws.close(CLOSE.helloTimeout, "no hello"), opts.helloTimeoutMs ?? 10_000);
 
+    const bucket = new TokenBucket(opts.rateLimit?.burst ?? 200, opts.rateLimit?.perSecond ?? 50);
+    let strikes = 0;
     let joined: Promise<{ room: Awaited<ReturnType<RoomManager["get"]>>; conn: Conn } | null> | null = null;
 
     ws.on("message", (data, isBinary) => {
+      if (!bucket.take()) {
+        // Drop the message. Keep flooding and the connection is closed.
+        if (++strikes > 50) return ws.close(CLOSE.rateLimited, "too many messages");
+        return send({ t: "error", code: "rate_limited", message: "slow down" });
+      }
       if (isBinary) return send({ t: "error", code: "bad_message", message: "text frames only" });
       const msg = parseClientMessage(data.toString());
       if (!msg) return send({ t: "error", code: "bad_message", message: "invalid message" });

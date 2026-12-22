@@ -257,3 +257,44 @@ describe("presence", () => {
     await until(() => a.peerCursors().length === 0, 2000, "cursor removed");
   });
 });
+
+describe("limits", () => {
+  it("rate-limits a connection that floods messages, then closes it", async () => {
+    ({ server } = await testServer({ rateLimit: { burst: 5, perSecond: 1 } }));
+    const r = await raw(server.wsUrl);
+    const closed = new Promise<number>((res) => r.ws.on("close", (c) => res(c)));
+    for (let i = 0; i < 80; i++) r.send({ t: "presence", anchor: null, head: null });
+    expect(await closed).toBe(4429);
+    expect(r.inbox.some((m) => m.t === "error" && m.code === "rate_limited")).toBe(true);
+  });
+
+  it("normal fast typing is not rate-limited (batching keeps message counts low)", async () => {
+    ({ server } = await testServer());
+    const a = open("doc");
+    await settle([a]);
+    const errors: string[] = [];
+    (a as any).opts.onError = (code: string) => errors.push(code);
+    for (let i = 0; i < 300; i++) a.insert(a.text.length, "x");
+    await settle([a]);
+    expect(errors).toEqual([]);
+    expect(a.text).toHaveLength(300);
+  });
+
+  it("refuses edits past the document size limit", async () => {
+    ({ server } = await testServer({ maxDocNodes: 50 }));
+    const r = await raw(server.wsUrl);
+    r.send({ t: "hello", docId: "doc", site: "s", lastSeq: 0 });
+    r.send({ t: "ops", batchId: "b1", ops: new RGA("s").insert(0, "y".repeat(51)) });
+    await until(() => r.inbox.some((m) => m.t === "error"));
+    expect(r.inbox.find((m) => m.t === "error").code).toBe("doc_too_large");
+    r.ws.close();
+  });
+
+  it("rejects messages bigger than the size limit", async () => {
+    ({ server } = await testServer());
+    const r = await raw(server.wsUrl);
+    const closed = new Promise<number>((res) => r.ws.on("close", (c) => res(c)));
+    r.ws.send("x".repeat(600 * 1024));
+    expect(await closed).toBe(1009); // "message too big"
+  });
+});

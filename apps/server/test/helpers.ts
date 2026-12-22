@@ -5,13 +5,17 @@ import { startServer, type RunningServer } from "../src/server.js";
 import { MemoryDocStore } from "../src/store/memory.js";
 import type { DocStore } from "../src/store/types.js";
 
-export async function testServer(opts: { store?: DocStore; access?: Access; snapshotEvery?: number } = {}) {
+export async function testServer(
+  opts: { store?: DocStore; access?: Access; snapshotEvery?: number; maxDocNodes?: number; rateLimit?: { burst: number; perSecond: number } } = {},
+) {
   const store = opts.store ?? new MemoryDocStore();
   const server = await startServer({
     port: 0,
     store,
     access: opts.access ?? new OpenAccess(),
     snapshotEvery: opts.snapshotEvery ?? 500,
+    ...(opts.maxDocNodes ? { maxDocNodes: opts.maxDocNodes } : {}),
+    ...(opts.rateLimit ? { rateLimit: opts.rateLimit } : {}),
   });
   return { server, store };
 }

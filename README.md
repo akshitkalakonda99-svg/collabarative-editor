@@ -2,7 +2,7 @@
 
 A real-time collaborative text editor: several people edit the same document at once, see each other's cursors, and keep editing offline. Concurrent edits are merged by a **CRDT written from scratch** (RGA), not a library.
 
-> Status: in progress. Days 1–7 of 10 are done (CRDT, server, sync client, editor, persistence, accounts and sharing, live cursors and offline editing). See [docs/PLAN.md](docs/PLAN.md).
+> Status: in progress. Days 1–8 of 10 are done (CRDT, server, editor, persistence, accounts and sharing, live cursors, offline editing, limits, end-to-end tests, measured performance). See [docs/PLAN.md](docs/PLAN.md).
 
 ## Planned stack
 - **CRDT:** hand-written RGA in TypeScript (`packages/crdt`)
@@ -33,8 +33,14 @@ npm run check                        # typecheck + tests
 ```
 Open http://localhost:5173, sign up, create a document, and share it with a second account (use a private window).
 
+## Numbers (measured, see [PERFORMANCE.md](docs/PERFORMANCE.md))
+- ~2,900 random concurrent-editing scenarios checked for convergence on every test run
+- 0.8 µs per keystroke in a 50,000-character document
+- 50 simultaneous users in one document: 68 ms median, 149 ms p99 edit-to-screen latency (same machine, with PostgreSQL)
+
 ## Docs
 - [Design](docs/DESIGN.md): architecture, data flow, how concurrent edits merge
 - [Decisions](docs/DECISIONS.md): why each choice, and its downside
 - [Plan](docs/PLAN.md): milestones
+- [Performance](docs/PERFORMANCE.md): benchmarks, load test, limits
 - [Notes](notes/): the project explained chapter by chapter
