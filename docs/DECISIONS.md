@@ -192,3 +192,12 @@ Each entry: the choice, the alternatives, why, and the honest downside. These ar
 ## D35. Disconnect sockets when access changes (added Day 6)
 
 **Why:** permissions are checked when a socket joins. Removing a member or deleting a document closes affected sockets immediately, so a removed user can't keep editing through a connection opened earlier.
+
+## D36. Presence is ephemeral and throttled (added Day 7)
+
+**Why:** cursors change constantly and matter only while someone is connected. Storing them would cost a write per cursor move for no benefit. Throttling to one message per 50 ms keeps traffic low with no visible lag.
+
+## D37. Warn on close instead of persisting offline edits across reloads (added Day 7)
+
+**Choice:** a `beforeunload` warning when edits are unconfirmed.
+**Why not IndexedDB persistence (yet):** each tab needs a unique site id; restoring saved edits safely needs a cross-tab lock and server support for several site ids per connection. Documented as next step.

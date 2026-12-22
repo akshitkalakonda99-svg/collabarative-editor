@@ -65,5 +65,14 @@ Add a way to end all of a user's sessions at once (lost laptop, shared computer)
 
 What to be able to say afterwards: why this is one SQL statement with server-side sessions, and what you'd have to build to do the same with JWTs.
 
-## Day 7 onward
+## Day 7: fade idle cursor labels
+Remote cursors always show the person's name, which gets cluttered. Make a label fade out after 3 seconds without that person moving, and come back when they move.
+
+1. In `packages/client/src/index.ts`, record `movedAt = Date.now()` on a peer when a `presence` message for them arrives (add the field to `RemotePeer`).
+2. In `apps/web/src/collab/cursors.ts`, give the label a CSS class like `idle` when `Date.now() - movedAt > 3000`, and add the fading style in `styles.css`.
+3. Something has to redraw the cursors after 3 seconds even if nobody moves: add a timer in `Editor.tsx` that calls the existing `refreshCursors()` every second.
+
+What to be able to say afterwards: the path of a cursor update from one keyboard to another person's screen (setSelection → throttle → presence message → room → other client → decoration).
+
+## Day 8 onward
 Added as each day is built.

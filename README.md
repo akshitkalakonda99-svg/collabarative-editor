@@ -2,7 +2,7 @@
 
 A real-time collaborative text editor: several people edit the same document at once, see each other's cursors, and keep editing offline. Concurrent edits are merged by a **CRDT written from scratch** (RGA), not a library.
 
-> Status: in progress. Days 1–6 of 10 are done (CRDT, server, sync client, editor, PostgreSQL persistence, accounts and sharing). See [docs/PLAN.md](docs/PLAN.md).
+> Status: in progress. Days 1–7 of 10 are done (CRDT, server, sync client, editor, persistence, accounts and sharing, live cursors and offline editing). See [docs/PLAN.md](docs/PLAN.md).
 
 ## Planned stack
 - **CRDT:** hand-written RGA in TypeScript (`packages/crdt`)

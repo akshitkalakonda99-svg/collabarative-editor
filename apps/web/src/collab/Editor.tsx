@@ -32,6 +32,7 @@ export function Editor({ docId, onText }: EditorProps) {
   const [error, setError] = useState<string | null>(null);
   const [unsaved, setUnsaved] = useState(0);
   const [me, setMe] = useState<string | null>(null);
+  const clientRef = useRef<CollabClient | null>(null);
 
   useEffect(() => {
     if (!host.current) return;
@@ -98,9 +99,18 @@ export function Editor({ docId, onText }: EditorProps) {
     }
 
     const unsavedTimer = setInterval(() => setUnsaved(client.unconfirmedOps), 500);
+    // Edits the server hasn't confirmed live only in this tab's memory.
+    // Warn before the tab is closed so they aren't lost.
+    const beforeUnload = (e: BeforeUnloadEvent) => {
+      if (client.unconfirmedOps > 0) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    clientRef.current = client;
     client.connect();
     return () => {
       clearInterval(unsavedTimer);
+      window.removeEventListener("beforeunload", beforeUnload);
+      clientRef.current = null;
       client.destroy();
       view?.destroy();
     };
@@ -112,8 +122,11 @@ export function Editor({ docId, onText }: EditorProps) {
     <div className="editor-wrap">
       <div className="toolbar">
         <span className={`status status-${status}`} data-testid="status">
-          {status === "connected" ? "Connected" : status === "connecting" ? "Connecting…" : "Offline, changes will sync"}
+          {status === "connected" ? "Connected" : status === "connecting" ? "Connecting…" : "Offline: keep typing, changes will sync"}
         </span>
+        {status === "offline" && !error && (
+          <button className="link" onClick={() => clientRef.current?.retryNow()}>Retry now</button>
+        )}
         {unsaved > 0 && <span className="unsaved">{unsaved} unsaved</span>}
         {role === "viewer" && <span className="badge">View only</span>}
         <span className="spacer" />

@@ -216,3 +216,44 @@ describe("real-time sync through the server", () => {
     expect(b.text).toBe("persist me");
   });
 });
+
+describe("presence", () => {
+  it("shows another user's cursor at the right place, even after edits before it", async () => {
+    ({ server } = await testServer());
+    const a = open("doc", { name: "Asha" });
+    const b = open("doc", { name: "Bilal" });
+    await settle([a, b]);
+    a.insert(0, "world");
+    await settle([a, b]);
+    b.setSelection(5, 5); // Bilal's cursor at the end of "world"
+    await until(() => a.peerCursors().some((p) => p.peer.name === "Bilal" && p.head === 5), 2000, "cursor seen");
+    a.insert(0, "hello ");
+    await settle([a, b]);
+    const bilal = a.peerCursors().find((p) => p.peer.name === "Bilal")!;
+    expect(bilal.head).toBe(11); // moved with the text
+  });
+
+  it("a newcomer sees cursors of people already in the document", async () => {
+    ({ server } = await testServer());
+    const a = open("doc", { name: "Asha" });
+    await settle([a]);
+    a.insert(0, "abc");
+    await settle([a]);
+    a.setSelection(1, 3);
+    await new Promise((r) => setTimeout(r, 100));
+    const b = open("doc", { name: "Bilal" });
+    await settle([a, b]);
+    await until(() => b.peerCursors().some((p) => p.peer.name === "Asha" && p.anchor === 1 && p.head === 3), 2000, "existing cursor");
+  });
+
+  it("removes a cursor when its owner leaves", async () => {
+    ({ server } = await testServer());
+    const a = open("doc", { name: "Asha" });
+    const b = open("doc", { name: "Bilal" });
+    await settle([a, b]);
+    b.setSelection(0, 0);
+    await until(() => a.peerCursors().length === 1);
+    b.destroy();
+    await until(() => a.peerCursors().length === 0, 2000, "cursor removed");
+  });
+});

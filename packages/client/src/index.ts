@@ -53,6 +53,8 @@ export interface CollabClientOptions {
   /** Reconnect backoff bounds (ms). */
   minBackoffMs?: number;
   maxBackoffMs?: number;
+  /** Minimum gap between cursor updates sent to the server (ms). */
+  presenceIntervalMs?: number;
 }
 
 const OPEN = 1;
@@ -78,6 +80,9 @@ export class CollabClient {
   private synced = false;
   private readonly peers = new Map<string, RemotePeer>();
   private mySelection: { anchor: Id | null; head: Id | null } = { anchor: null, head: null };
+  private lastSentSelection = "";
+  private presenceTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastPresenceAt = 0;
 
   constructor(opts: CollabClientOptions) {
     this.opts = opts;
@@ -139,10 +144,20 @@ export class CollabClient {
     };
   }
 
+  /** Skip the backoff wait and try to reconnect now (a "Retry" button). */
+  retryNow(): void {
+    if (this.destroyed || this.socket) return;
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    this.attempts = 0;
+    this.connect();
+  }
+
   /** Close for good (e.g. leaving the page). */
   destroy(): void {
     this.destroyed = true;
     if (this.flushTimer) clearTimeout(this.flushTimer);
+    if (this.presenceTimer) clearTimeout(this.presenceTimer);
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.socket?.close(1000, "bye");
     this.socket = null;
@@ -187,10 +202,32 @@ export class CollabClient {
     this.queue(this.doc.delete(index, length));
   }
 
-  /** Tell others where my cursor is (indexes are converted to CRDT anchors). */
+  /**
+   * Tell others where my cursor is (indexes are converted to CRDT anchors).
+   * Throttled: arrow-key repeat or fast typing can move the cursor dozens of
+   * times a second; others only need the latest position, a few times a second.
+   */
   setSelection(anchorIndex: number, headIndex: number): void {
     this.mySelection = { anchor: this.doc.idBefore(anchorIndex), head: this.doc.idBefore(headIndex) };
-    if (this.synced) this.send({ t: "presence", ...this.mySelection });
+    this.schedulePresence();
+  }
+
+  private schedulePresence(): void {
+    if (this.presenceTimer || !this.synced) return;
+    const interval = this.opts.presenceIntervalMs ?? 50;
+    const wait = Math.max(0, this.lastPresenceAt + interval - Date.now());
+    this.presenceTimer = setTimeout(() => {
+      this.presenceTimer = null;
+      this.sendPresence();
+    }, wait);
+  }
+
+  private sendPresence(force = false): void {
+    const key = JSON.stringify(this.mySelection);
+    if (!force && key === this.lastSentSelection) return; // nothing changed
+    this.lastSentSelection = key;
+    this.lastPresenceAt = Date.now();
+    this.send({ t: "presence", ...this.mySelection });
   }
 
   /** Current peers with their cursors as indexes in the current text. */
@@ -246,7 +283,7 @@ export class CollabClient {
         // receive some of it: the server ignores ops it already has.
         for (const [batchId, ops] of this.unacked) this.send({ t: "ops", batchId, ops });
         this.flush();
-        this.send({ t: "presence", ...this.mySelection });
+        this.sendPresence(true);
         break;
       }
       case "ops": {

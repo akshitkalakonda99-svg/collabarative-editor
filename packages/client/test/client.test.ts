@@ -155,3 +155,54 @@ describe("CollabClient", () => {
     expect(client.peerCursors()[0]).toMatchObject({ anchor: 11, head: 11 });
   });
 });
+
+describe("presence throttling", () => {
+  it("sends at most one cursor update per interval, always the latest", async () => {
+    const sockets: FakeSocket[] = [];
+    const client = new CollabClient({
+      docId: "d",
+      site: "me",
+      createSocket: () => {
+        const s = new FakeSocket();
+        sockets.push(s);
+        return s;
+      },
+      presenceIntervalMs: 40,
+    });
+    client.connect();
+    sockets[0]!.open();
+    const other = new RGA("o");
+    other.insert(0, "abcdefghij");
+    sockets[0]!.receive({ t: "sync", seq: 1, snapshot: other.toOps(), batches: [], clientId: "c", role: "editor" });
+    const before = sockets[0]!.sentOfType("presence").length; // one forced update on sync
+    for (let i = 0; i <= 10; i++) client.setSelection(i, i);
+    await new Promise((r) => setTimeout(r, 60));
+    const sent = sockets[0]!.sentOfType("presence").slice(before);
+    expect(sent.length).toBe(1);
+    expect(sent[0].head).toEqual(client.doc.idBefore(10));
+    client.setSelection(10, 10); // unchanged: nothing sent
+    await new Promise((r) => setTimeout(r, 60));
+    expect(sockets[0]!.sentOfType("presence").slice(before)).toHaveLength(1);
+    client.destroy();
+  });
+
+  it("retryNow reconnects without waiting for the backoff", () => {
+    const sockets: FakeSocket[] = [];
+    const client = new CollabClient({
+      docId: "d",
+      createSocket: () => {
+        const s = new FakeSocket();
+        sockets.push(s);
+        return s;
+      },
+      minBackoffMs: 60_000,
+      maxBackoffMs: 60_000,
+    });
+    client.connect();
+    sockets[0]!.close(4000);
+    expect(sockets).toHaveLength(1);
+    client.retryNow();
+    expect(sockets).toHaveLength(2);
+    client.destroy();
+  });
+});
