@@ -1,0 +1,98 @@
+# Design decisions: why we chose this
+
+Each entry: the choice, the alternatives, why, and the honest downside. These are the answers to "why did you use X?" in an interview. New entries are added as the build goes.
+
+---
+
+## D1. CRDT instead of OT (Operational Transformation)
+
+**Choice:** CRDT (RGA).
+**Alternatives:** OT, which is what Google Docs uses; locking (one editor at a time); last-write-wins.
+**Why:**
+- OT transforms each incoming edit against concurrent ones. It needs a central server deciding order, and the transform functions are notoriously easy to get subtly wrong.
+- A CRDT makes every edit commutative, so replicas converge in any delivery order. The server becomes a simple relay plus storage, and offline editing falls out for free.
+- Locking and last-write-wins lose work or block people, which defeats the point.
+**Downside:** extra metadata per character (ids, tombstones), so more memory than OT. OT is also better proven at Google scale with a central server.
+
+## D2. Write our own RGA instead of using Yjs or Automerge
+
+**Choice:** our own small RGA in `packages/crdt`.
+**Alternatives:** Yjs (fast, production-grade, YATA algorithm), Automerge.
+**Why:** this is the part interviewers dig into. "I wired up Yjs" can't survive the follow-ups; "I implemented an RGA and proved convergence with randomised tests" can. It is about 300–400 lines, small enough to explain line by line.
+**Downside:** slower and more memory-hungry than Yjs (no run-length encoding, no binary encoding). In a real product I would use Yjs, and saying so in the interview is a strength, not a weakness.
+
+## D3. Plain text + Markdown preview, not rich text
+
+**Choice:** plain text CRDT, CodeMirror 6 editor, Markdown preview pane.
+**Alternatives:** rich text with TipTap/ProseMirror or Quill.
+**Why:** rich text turns the CRDT into a tree with formatting marks, which roughly doubles the hard part without teaching a new idea. Plain text keeps the core understandable.
+**Downside:** less flashy demo. Markdown preview covers most of that gap.
+
+## D4. CodeMirror 6 as the editor component
+
+**Alternatives:** a plain textarea, Monaco (VS Code's editor).
+**Why:** CodeMirror 6 exposes every change as a precise transaction (from, to, inserted text), which maps cleanly onto CRDT ops, and it supports decorations for remote cursors. A textarea gives no clean change events; Monaco is heavy (several MB).
+
+## D5. Raw WebSockets (`ws`) instead of Socket.IO, polling or SSE
+
+**Why WebSockets at all:** both sides send frequent small messages; polling adds latency and wasted requests; SSE is server→client only.
+**Why `ws` over Socket.IO:** Socket.IO adds its own protocol, rooms and reconnection. Writing rooms, heartbeats and reconnection ourselves is a small amount of code and shows we understand them.
+**Downside:** we own reconnection and backoff logic.
+
+## D6. Node.js + TypeScript on the server, same language as the client
+
+**Why:** the CRDT package and message types are shared by browser and server, so both sides run identical merge logic. TypeScript catches protocol mismatches at compile time. Node handles many idle WebSocket connections well with its event loop.
+**Downside:** CPU-heavy work blocks the event loop; our per-op work is tiny, so this is fine.
+
+## D7. Express for HTTP
+
+**Alternatives:** Fastify, NestJS.
+**Why:** most widely known, minimal, easy to explain. NestJS adds structure we don't need.
+
+## D8. PostgreSQL with an append-only op log + periodic snapshots
+
+**Alternatives:** store only the latest text; MongoDB; Redis only.
+**Why:**
+- Storing only text loses the CRDT ids, so reconnecting offline clients couldn't merge.
+- Op log + snapshots is the event-sourcing pattern: cheap writes (append), fast loads (snapshot + short replay), and a full history for free.
+- Postgres also fits the relational part (users, documents, memberships) with foreign keys and constraints.
+**Downside:** the op log grows; snapshots and compaction keep it bounded.
+
+## D9. Plain SQL with `pg`, no ORM
+
+**Alternatives:** Prisma, Drizzle.
+**Why:** six tables and a handful of queries. Raw parameterised SQL is easy to read and to defend, and shows SQL skill. Migrations are numbered `.sql` files.
+**Downside:** no generated types; we write small typed query functions by hand.
+
+## D10. Server-side sessions instead of JWT
+
+**Alternatives:** JWT in localStorage, JWT in a cookie.
+**Why:** sessions in Postgres can be revoked instantly (log out everywhere, remove a user from a doc). The cookie is httpOnly, so JavaScript, including any injected script, can't read it. The browser sends it automatically on the WebSocket upgrade, which makes socket auth simple.
+**Downside:** one database lookup per request. Fine at this scale; could be cached.
+
+## D11. Monorepo with npm workspaces
+
+**Why:** one repo, one CI pipeline, shared packages without publishing. npm workspaces need no extra tooling (no Nx, no Turborepo).
+
+## D12. Testing: Vitest, fast-check, Playwright
+
+- **Vitest** for unit and integration tests (fast, TypeScript-native).
+- **fast-check** (property-based testing) for the CRDT: generate thousands of random concurrent edit sequences across 3 replicas, deliver them in random orders, assert all replicas end identical. This is the strongest evidence the merge logic is right.
+- **Playwright** for one end-to-end test with two real browsers typing at once.
+
+## D13. Deployment: one Docker image, managed Postgres
+
+**Plan:** single Dockerfile serving the built React app and the API/WebSocket server; Postgres on a managed free tier (Neon or Supabase). Host to be chosen on Day 9 from what supports WebSockets on a free or cheap tier at that time (Render and Fly.io are the candidates; check current pricing then).
+**Why one image:** same origin for app and API, so cookies and WebSockets work without CORS complications.
+
+## D14. One CRDT node per UTF-16 code unit (added Day 1)
+
+**Choice:** split inserted text into UTF-16 code units, not Unicode code points or visible characters.
+**Why:** CodeMirror and JavaScript strings both measure positions in UTF-16 code units. Matching them means an editor index maps straight onto our index with no conversion bugs.
+**Downside:** an emoji like 😀 is two code units, so it becomes two nodes. In theory a concurrent insert could land between the two halves. Editors never split a pair themselves, so this is a rare edge case; a fix would be to group surrogate pairs into one node.
+
+## D15. Array of nodes + Map, not a linked list or tree (added Day 1)
+
+**Choice:** all nodes (tombstones included) in one array in document order, plus a Map from Id to node.
+**Why:** easiest structure to read and explain. Every operation is O(n) in document size, which is fine for documents up to tens of thousands of characters.
+**Downside:** inserting into the middle of an array shifts everything after it. Production CRDTs use trees or run-length-encoded blocks to get O(log n). We'll measure the real cost on Day 8.

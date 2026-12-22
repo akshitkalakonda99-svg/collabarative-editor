@@ -1,0 +1,32 @@
+# Collaborative Editor
+
+A real-time collaborative text editor: several people edit the same document at once, see each other's cursors, and keep editing offline. Concurrent edits are merged by a **CRDT written from scratch** (RGA), not a library.
+
+> Status: in progress. Day 1 of 10 is done (project setup + CRDT core). See [docs/PLAN.md](docs/PLAN.md).
+
+## Planned stack
+- **CRDT:** hand-written RGA in TypeScript (`packages/crdt`)
+- **Frontend:** React, Vite, CodeMirror 6
+- **Backend:** Node.js, Express, `ws` WebSockets
+- **Database:** PostgreSQL (append-only op log + snapshots)
+- **Tests:** Vitest, fast-check (property-based), Playwright
+
+## Repository layout
+```
+packages/crdt/   the CRDT: ids, Lamport clock, insert/delete, merging
+docs/            DESIGN.md, DECISIONS.md, PLAN.md
+notes/           one chapter per milestone, explained from zero
+HANDS-ON.md      small changes made by hand at each milestone
+```
+
+## Run it
+```
+npm install
+npm run check   # typecheck + tests
+```
+
+## Docs
+- [Design](docs/DESIGN.md): architecture, data flow, how concurrent edits merge
+- [Decisions](docs/DECISIONS.md): why each choice, and its downside
+- [Plan](docs/PLAN.md): milestones
+- [Notes](notes/): the project explained chapter by chapter

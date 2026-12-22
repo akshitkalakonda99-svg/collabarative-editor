@@ -1,0 +1,13 @@
+{
+  "name": "collab-editor",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Real-time collaborative text editor with a hand-written RGA CRDT",
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "check": "npm run typecheck && npm test"
+  },
+  "engines": { "node": ">=20" }
+}
