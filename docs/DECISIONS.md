@@ -166,3 +166,8 @@ Each entry: the choice, the alternatives, why, and the honest downside. These ar
 ## D29. In-memory store as a fallback, behind the same interface (added Day 5)
 
 **Why:** tests that aren't about storage run fast without a database, and the app runs with zero setup for a quick demo. Postgres tests run whenever `TEST_DATABASE_URL` is set, and always in CI.
+
+## D30. Graceful shutdown (added Day 5)
+
+**Choice:** on SIGTERM/SIGINT, close all sockets, wait for every room to finish leaving (which saves its snapshot), then close the database pool.
+**Why:** a deploy restarts the server; without this, in-flight snapshot writes could be cut off. Found by a test that restarted the server mid-way.

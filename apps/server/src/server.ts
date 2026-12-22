@@ -42,7 +42,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     rooms,
     http,
     async close() {
-      ws.close();
+      await ws.close();
       await new Promise<void>((resolve) => http.close(() => resolve()));
     },
   };

@@ -9,8 +9,9 @@ import { PgDocStore } from "./store/postgres.js";
 const config = loadConfig();
 
 let store;
+let pool: ReturnType<typeof createPool> | null = null;
 if (config.DATABASE_URL) {
-  const pool = createPool(config.DATABASE_URL);
+  pool = createPool(config.DATABASE_URL);
   const applied = await migrate(pool);
   if (applied.length) console.log(`applied migrations: ${applied.join(", ")}`);
   store = new PgDocStore(pool);
@@ -27,3 +28,14 @@ const server = await startServer({
   snapshotEvery: config.SNAPSHOT_EVERY,
 });
 console.log(`collab server listening on ${server.url} (WebSocket: ${server.wsUrl})`);
+
+// Graceful shutdown (e.g. during a deploy): stop accepting connections, let
+// open documents save their snapshots, then close the database pool.
+for (const signal of ["SIGTERM", "SIGINT"] as const) {
+  process.once(signal, async () => {
+    console.log(`${signal} received, shutting down`);
+    await server.close();
+    await pool?.end();
+    process.exit(0);
+  });
+}

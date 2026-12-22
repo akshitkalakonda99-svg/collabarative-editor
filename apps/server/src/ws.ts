@@ -36,9 +36,11 @@ const COLORS = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4"
  * 4. Join the document's room, which sends `sync`.
  * 5. Then `ops` and `presence` messages until the socket closes.
  */
-export function attachWebSockets(server: Server, opts: WsOptions): { close(): void } {
+export function attachWebSockets(server: Server, opts: WsOptions): { close(): Promise<void> } {
   const wss = new WebSocketServer({ noServer: true, maxPayload: LIMITS.maxMessageBytes });
   let colorIndex = 0;
+  /** Leaves still being processed (each may save a snapshot). Awaited on shutdown. */
+  const leaving = new Set<Promise<void>>();
 
   server.on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     const path = new URL(req.url ?? "/", "http://x").pathname;
@@ -125,11 +127,16 @@ export function attachWebSockets(server: Server, opts: WsOptions): { close(): vo
 
     ws.on("close", () => {
       clearTimeout(helloTimer);
-      void joined?.then(async (j) => {
-        if (!j) return;
-        await j.room.leave(j.conn);
-        await opts.rooms.release(j.room);
-      });
+      if (!joined) return;
+      const done = joined
+        .then(async (j) => {
+          if (!j) return;
+          await j.room.leave(j.conn);
+          await opts.rooms.release(j.room);
+        })
+        .catch((err: unknown) => console.error("error while leaving room", err))
+        .finally(() => leaving.delete(done));
+      leaving.add(done);
     });
   }
 
@@ -148,10 +155,13 @@ export function attachWebSockets(server: Server, opts: WsOptions): { close(): vo
   }, opts.heartbeatMs ?? 30_000);
 
   return {
-    close() {
+    /** Graceful shutdown: disconnect everyone, then wait for rooms to save. */
+    async close() {
       clearInterval(heartbeat);
       for (const ws of wss.clients) ws.terminate();
       wss.close();
+      await new Promise((r) => setImmediate(r)); // let 'close' events fire
+      while (leaving.size > 0) await Promise.all([...leaving]);
     },
   };
 }
