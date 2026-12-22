@@ -1,4 +1,5 @@
-# Local PostgreSQL for development: `docker compose up -d`
+# Local development:   docker compose up -d                 (PostgreSQL only; run the app with npm run dev)
+# Whole app in Docker: docker compose --profile app up --build   then open http://localhost:3001
 services:
   postgres:
     image: postgres:16
@@ -15,6 +16,20 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+
+  app:
+    profiles: ["app"]
+    build: .
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/collab
+      ALLOWED_ORIGINS: http://localhost:3001
+      # Cookies are marked Secure in production; plain http://localhost needs this off.
+      INSECURE_COOKIES: "1"
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   pgdata:

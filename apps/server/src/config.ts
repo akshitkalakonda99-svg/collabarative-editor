@@ -15,6 +15,8 @@ const schema = z.object({
   /** Folder with the built web app to serve (production). */
   STATIC_DIR: z.string().optional(),
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
+  /** Set to 1 to run the production build over plain http://localhost (Docker on your laptop). Never on a real deployment. */
+  INSECURE_COOKIES: z.enum(["0", "1"]).default("0"),
 });
 
 export type Config = z.infer<typeof schema> & { allowedOrigins: string[] };

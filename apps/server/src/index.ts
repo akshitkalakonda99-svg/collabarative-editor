@@ -19,7 +19,7 @@ const server = await startServer({
   access: new PgAccess(pool, sessions),
   db: { pool, sessions, bcryptCost: config.BCRYPT_COST },
   allowedOrigins: config.allowedOrigins,
-  secureCookies: config.NODE_ENV === "production",
+  secureCookies: config.NODE_ENV === "production" && config.INSECURE_COOKIES !== "1",
   snapshotEvery: config.SNAPSHOT_EVERY,
   ...(config.STATIC_DIR ? { staticDir: config.STATIC_DIR } : {}),
 });

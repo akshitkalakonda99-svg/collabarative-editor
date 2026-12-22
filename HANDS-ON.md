@@ -86,5 +86,15 @@ The numbers in `docs/PERFORMANCE.md` were measured on a 4-core cloud machine. Me
 
 What to be able to say afterwards: where the latency comes from, and what you'd measure next on a real network.
 
-## Day 9 onward
+## Day 9: deploy it yourself
+Follow `docs/DEPLOY.md`:
+1. Run the production image locally first: `docker compose --profile app up --build`, open http://localhost:3001.
+2. Create a free Postgres database (Neon) and a web service (Render), set the environment variables, deploy.
+3. Test with two accounts in two browsers. Put the live URL at the top of `README.md`.
+
+You need your own accounts for this, so it's yours to do. Check the providers' current free-tier terms first.
+
+What to be able to say afterwards: what happens, step by step, between `git push` and the new version serving traffic, and why the old container gets a SIGTERM.
+
+## Day 10 onward
 Added as each day is built.

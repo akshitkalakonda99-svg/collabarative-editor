@@ -218,3 +218,17 @@ Each entry: the choice, the alternatives, why, and the honest downside. These ar
 ## D41. Playwright for end-to-end tests, run in CI (added Day 8)
 
 **Why:** the only way to prove the browser, editor binding, server and database work together is two real browsers editing at once. Runs as a separate CI job so unit tests stay fast.
+
+## D42. One Docker image, one origin (added Day 9)
+
+**Why:** the server serves the built React app, the API and the WebSocket from one URL, so cookies and WebSockets need no CORS setup, and deployment is one service plus a database.
+**Downside:** the static files aren't on a CDN; fine for this scale.
+
+## D43. Run TypeScript with tsx in production (added Day 9)
+
+**Why:** no compiled copy of the server and shared packages to keep in sync; the shared packages are consumed as source everywhere.
+**Downside:** slightly slower startup and tsx in production dependencies. A bundler (esbuild) would remove both.
+
+## D44. One server instance for now (added Day 9)
+
+**Why:** rooms and sequence counters live in memory. Scaling out needs sticky routing or Redis pub/sub (documented in notes 09).
